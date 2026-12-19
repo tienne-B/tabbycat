@@ -1,13 +1,15 @@
 <script setup>
 import _ from 'lodash'
-import { ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import CheckboxTablesContainer from '../../templates/tables/CheckboxTablesContainer.vue'
+import { useDjangoI18n } from '../../templates/composables/useDjangoI18n.js'
 import { useWebSocket } from '../../templates/composables/useWebSocket.js'
 
 const props = defineProps({
   tablesData: Array,
   tournamentSlug: String,
   substantiveSpeakers: Number,
+  teamsPerDebate: Number,
   checkInLabels: Object,
 })
 
@@ -15,6 +17,12 @@ const tablesData = ref(props.tablesData)
 const table = tablesData.value[0]
 const checkInColumn = table.head.findIndex(header => header.key === 'checked-in')
 const isTeam = props.substantiveSpeakers != null
+const { gettext } = useDjangoI18n()
+
+const checkedIn = computed(() => table.data.filter(([active]) => active.checked_in).length)
+const selected = computed(() => table.data.filter(([active]) => active.checked).length)
+const rooms = computed(() => Math.floor(selected.value / props.teamsPerDebate))
+const deficit = computed(() => selected.value % props.teamsPerDebate)
 
 const memberTooltip = (member) => {
   const labels = props.checkInLabels
@@ -76,5 +84,22 @@ useWebSocket({
 </script>
 
 <template>
-  <checkbox-tables-container :tables-data="tablesData" />
+  <checkbox-tables-container :tables-data="tablesData">
+    <template #summary>
+      <div
+        class="d-flex flex-wrap mb-2"
+        role="status"
+      >
+        <span class="mr-4 mb-2">{{ gettext('Checked in') }} <strong>{{ checkedIn }}</strong></span>
+        <span class="mr-4 mb-2">{{ gettext('Selected') }} <strong>{{ selected }}</strong></span>
+        <template v-if="isTeam">
+          <span class="mr-4 mb-2">{{ gettext('Rooms') }} <strong>{{ rooms }}</strong></span>
+          <span
+            class="mb-2"
+            :class="{ 'text-danger': deficit }"
+          >{{ gettext('Deficit') }} <strong>{{ deficit }}</strong></span>
+        </template>
+      </div>
+    </template>
+  </checkbox-tables-container>
 </template>
