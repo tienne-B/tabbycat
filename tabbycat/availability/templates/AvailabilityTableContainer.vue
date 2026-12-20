@@ -10,14 +10,13 @@ const props = defineProps({
   tournamentSlug: String,
   substantiveSpeakers: Number,
   teamsPerDebate: Number,
-  checkInLabels: Object,
 })
 
+const { gettext } = useDjangoI18n()
 const tablesData = ref(props.tablesData)
 const table = tablesData.value[0]
 const checkInColumn = table.head.findIndex(header => header.key === 'checked-in')
 const isTeam = props.substantiveSpeakers != null
-const { gettext } = useDjangoI18n()
 
 const checkedIn = computed(() => table.data.filter(([active]) => active.checked_in).length)
 const selected = computed(() => table.data.filter(([active]) => active.checked).length)
@@ -25,14 +24,17 @@ const rooms = computed(() => Math.floor(selected.value / props.teamsPerDebate))
 const deficit = computed(() => selected.value % props.teamsPerDebate)
 
 const memberTooltip = (member) => {
-  const labels = props.checkInLabels
   let label
   if (isTeam) {
-    label = member.time ? labels.speakerCheckedIn : labels.speakerMissing
+    label = member.time
+      ? gettext('%(speaker)s checked in at %(time)s.')
+      : gettext('%(speaker)s is missing.')
   } else if (member.time) {
-    label = labels.checkedIn
+    label = gettext('checked in at %(time)s')
   } else {
-    label = member.identifier ? labels.missing : labels.noBarcode
+    label = member.identifier
+      ? gettext('Not checked in (barcode %(barcode)s)')
+      : gettext('Not checked in; no barcode assigned')
   }
   const values = { speaker: member.speaker, time: member.time, barcode: _.escape(member.identifier) }
   return label.replace(/%\((\w+)\)s/g, (placeholder, key) => values[key] ?? placeholder)
